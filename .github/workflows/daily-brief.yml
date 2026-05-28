@@ -1,0 +1,35 @@
+name: Daily Brief
+on:
+  schedule:
+    # 20:30 UTC = 06:30 AEST next day (Mon-Fri)
+    - cron: '30 20 * * 0-4'
+  workflow_dispatch:  # Manual trigger
+
+jobs:
+  generate-and-send:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: pip install anthropic
+
+      - name: Generate and send brief
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          RECIPIENT_EMAIL: ${{ secrets.RECIPIENT_EMAIL }}
+        run: python generate_brief.py
+
+      - name: Commit latest brief to repo
+        run: |
+          git config user.name "attalis-bot"
+          git config user.email "bot@attaliscapital.com"
+          git add -A data/ || true
+          git diff --cached --quiet || git commit -m "Daily brief $(date -u +%Y-%m-%d)"
+          git push || true
